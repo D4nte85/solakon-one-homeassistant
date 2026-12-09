@@ -11,19 +11,19 @@ A complete Home Assistant custom integration for Solakon ONE devices using Modbu
 ### Latest Version
 **Simpler battery control:**
 - 🎛️ **Home Assistant control**: one switch hands the battery to Home Assistant, one
-  slider sets its power (positive = discharge up to 800 W, negative = charge up to
+  slider sets its power (positive = discharge up to 1200 W, negative = charge up to
   1200 W). The integration keeps the remote control timeout alive on its own, see
   [Battery Control](#battery-control).
 - 🧹 **Removed**: `Remote reactive power` (not needed by the Solakon ONE) and the
   `Force mode` / `Force mode duration` / `Force mode power` entities. Their registry
   entries are removed on update; automations that use them have to move to the new
   switch and slider or to the raw remote control entities.
-- 🔧 **Raw remote control entities** (`Remote control mode`, `Remote active power`,
-  `Remote timeout`, `Remote timeout countdown`) stay for own automations and
+- 🔧 **Raw remote control entities** (`Remote control mode`, `Remote control power`,
+  `Remote control timeout`, `Remote timeout countdown`) stay for own automations and
   zero-export integrations, but are disabled by default on new installations. The
   mode only offers Off / Force discharge / Force charge: the Solakon ONE ignores the
   controlled target, so the former 9 modes did the same as these three.
-- 🐛 **Fixes**: `Remote active power` accepts 1200 W for charging again (#322, #324);
+- 🐛 **Fixes**: `Remote control power` accepts 1200 W for charging again (#322, #324);
   the `Operating mode` sensor shows the modes the device actually reports.
 
 ### Previous Versions
@@ -209,7 +209,7 @@ Two entities are all you need to control the battery from Home Assistant:
 | Entity | What it does |
 |---|---|
 | **Home Assistant control** (switch) | Off: the device follows its own work mode and the energy plans of the Solakon app. On: it follows the slider below. |
-| **Battery power (+ discharge / - charge)** (number, W) | Positive values discharge (up to 800 W), negative values charge (up to 1200 W), 0 holds the battery. |
+| **Battery power (+ discharge / - charge)** (number, W) | Positive values discharge (up to 1200 W), negative values charge (up to 1200 W), 0 holds the battery. |
 
 While the switch is on, the integration keeps the device in remote control on its own:
 it checks the remote control registers on every poll and writes them again where they
@@ -261,12 +261,12 @@ off-grid operation the battery is discharged down to `Minimum SoC`.
 ### Number Entities
 
 **Battery SoC Management**
-- `Minimum SoC Control`: Set minimum battery state of charge (0-100%)
-- `Maximum SoC Control`: Set maximum battery state of charge (0-100%)
-- `Minimum SoC OnGrid Control`: Set minimum SoC when grid-connected (0-100%)
+- `Minimum state of charge`: Set minimum battery state of charge (0-100%)
+- `Maximum state of charge`: Set maximum battery state of charge (0-100%)
+- `Minimum state of charge (on-grid)`: Set minimum SoC when grid-connected (0-100%)
 
 **Power Limit**
-- `Grid export power limit`: Maximum power that is exported to the grid (0-800W)
+- `Grid export power limit`: Maximum power that is exported to the grid (0-1200W)
 
 ### Raw Remote Control (advanced)
 
@@ -278,8 +278,8 @@ Home Assistant control is on.
 | Entity | Register | Values |
 |---|---|---|
 | `Remote control mode` | `46001` | `Off`, `Force discharge` (positive power discharges), `Force charge` (positive power charges) |
-| `Remote active power` | `46003` | W, signed; the sign that discharges depends on the mode |
-| `Remote timeout` | `46002` | seconds, 0-65535 |
+| `Remote control power` | `46003` | W, signed; the sign that discharges depends on the mode |
+| `Remote control timeout` | `46002` | seconds, 0-65535 |
 | `Remote timeout countdown` | `46007` | seconds left (sensor) |
 
 How the Solakon ONE handles them (FoxESS, December 2026):
@@ -305,7 +305,7 @@ Energy plans and modes set in the Solakon app (e.g. *Smart meter mode*, *Übersc
 are not visible over Modbus. Settings changed here are applied on the device but are not
 shown in the Solakon app or web portal.
 
-> ⚠️ **Discharge limit**: The integration does not accept discharge settings above 800W, for the grid export power limit, the battery power slider and the raw remote power (whichever sign discharges in the current mode). Before a remote control mode is enabled, the device is read first and a power setpoint above the limit of the new direction is lowered to 800W. Charging up to 1200W is not affected. Values that are already stored on the device, or that are changed outside of Home Assistant (e.g. in the Solakon app), are not corrected.
+> ⚠️ **Power limit**: This fork limits discharging like charging to 1200W (upstream: 800W discharge). The integration does not accept settings above 1200W for the grid export power limit, the battery power slider and the raw remote power. Before a remote control mode is enabled, the device is read first and a power setpoint above 1200W is lowered to 1200W. Values that are already stored on the device, or that are changed outside of Home Assistant (e.g. in the Solakon app), are not corrected.
 
 > ⚠️ **Warning**: Modifying these settings can affect your system's operation. Make sure you understand what each setting does before changing it. Some settings may require the device to be in specific modes to take effect.
 
@@ -431,6 +431,7 @@ Settings → Dashboards → Energy, use the resulting kWh sensors under **Grid c
 > **Note**: These sensors have not been verified against hardware with a meter attached.
 > If the sign convention or scaling looks wrong on your system, please
 > [open an issue](https://github.com/solakon-de/solakon-one-homeassistant/issues).
+The sensors `Output (AC)` (register 39621) and `Charging (AC)` (register 39625) count the energy at the AC connection of the device, not at the grid connection of the house: output is everything the device delivered (PV and battery), input is everything it charged from AC. They are not suitable as grid import/export in the Energy Dashboard; use the meter sensors above.
 
 ### Solakon PowerTracker IR Integration
 
@@ -505,22 +506,153 @@ automation:
 
 Device control is implemented using Home Assistant entities (Select and Number entities). Use these entities in your dashboards and automations:
 
-**Available Control Entities:**
+**Available Control Entities** (entity IDs with Home Assistant in English):
 - `switch.solakon_one_home_assistant_control`: Hand the battery to Home Assistant
 - `number.solakon_one_battery_power_discharge_charge`: Battery power while Home Assistant controls it
-- `select.solakon_one_eps_output_control`: EPS/UPS mode selection
-- `number.solakon_one_minimum_soc_control`: Minimum battery SoC
-- `number.solakon_one_maximum_soc_control`: Maximum battery SoC
-- `number.solakon_one_minimum_soc_ongrid_control`: Minimum SoC when grid-connected
+- `select.solakon_one_output`: EPS/UPS mode selection
+- `number.solakon_one_minimum_state_of_charge`: Minimum battery SoC
+- `number.solakon_one_maximum_state_of_charge`: Maximum battery SoC
+- `number.solakon_one_minimum_state_of_charge_on_grid`: Minimum SoC when grid-connected
+- `number.solakon_one_grid_export_power_limit`: Grid export power limit
 - Raw remote control (disabled by default): `select.solakon_one_remote_control_mode`,
-  `number.solakon_one_remote_active_power_control`, `number.solakon_one_remote_timeout_control`
+  `number.solakon_one_remote_control_power`, `number.solakon_one_remote_control_timeout`
 
 The exact entity IDs depend on the device name and the language Home Assistant used
-when the entities were created; check them under Settings → Entities.
+when the entities were created; see [Entity Names (English / German)](#entity-names-english--german)
+or check them under Settings → Entities.
 
 **Future Services (Planned):**
-- `solakon_one.refresh_data`: Manually refresh all sensor data
 - `solakon_one.set_time_of_use`: Configure TOU schedules
+
+## Entity Names (English / German)
+
+Home Assistant derives the entity ID from the device name and the entity name in the language that was active when the device was added. The table lists both variants for a device named `Solakon ONE`; a second device gets the suffix `_2`. Entity IDs of existing installations do not change when a name changes. Renamed so far: `Ambient temperature` → `Battery electronics temperature`, `Grid export energy` → `Output (AC)`, `Grid import energy` → `Charging (AC)`, `Grid export energy today` → `Output (AC) today`, `Grid import energy today` → `Charging (AC) today`, and in German `Fernsteuerung Zeitüberschreitung` (sensor) → `Fernsteuerung Restzeit`; older installations keep IDs like `sensor.solakon_one_grid_export_energy`. Regenerate the table with `PYTHONPATH=. uv run python scripts/entity_table.py`.
+
+<!-- entity-table:start -->
+| Platform | Key | English entity ID | German entity ID |
+|---|---|---|---|
+| binary_sensor | `battery_charging` | `binary_sensor.solakon_one_charging` | `binary_sensor.solakon_one_ladestatus` |
+| binary_sensor | `grid_status` | `binary_sensor.solakon_one_grid` | `binary_sensor.solakon_one_netz` |
+| binary_sensor | `meter1_connect_state` | `binary_sensor.solakon_one_meter_1` | `binary_sensor.solakon_one_zahler_1` |
+| binary_sensor | `meter2_connect_state` | `binary_sensor.solakon_one_meter_2` | `binary_sensor.solakon_one_zahler_2` |
+| number | `battery_max_charge_current` | `number.solakon_one_maximum_charge_current` | `number.solakon_one_maximaler_ladestrom` |
+| number | `battery_max_discharge_current` | `number.solakon_one_maximum_discharge_current` | `number.solakon_one_maximaler_entladestrom` |
+| number | `control_power` | `number.solakon_one_battery_power_discharge_charge` | `number.solakon_one_speicherleistung_entladen_laden` |
+| number | `grid_export_power_limit` | `number.solakon_one_grid_export_power_limit` | `number.solakon_one_netz_ausgangsleistungsgrenze` |
+| number | `maximum_soc` | `number.solakon_one_maximum_state_of_charge` | `number.solakon_one_maximaler_ladestand` |
+| number | `minimum_soc` | `number.solakon_one_minimum_state_of_charge` | `number.solakon_one_minimaler_ladestand` |
+| number | `minimum_soc_ongrid` | `number.solakon_one_minimum_state_of_charge_on_grid` | `number.solakon_one_minimaler_ladestand_netzbetrieb` |
+| number | `remote_active_power` | `number.solakon_one_remote_control_power` | `number.solakon_one_fernsteuerung_leistung` |
+| number | `remote_timeout_set` | `number.solakon_one_remote_control_timeout` | `number.solakon_one_fernsteuerung_zeituberschreitung` |
+| select | `eps_output` | `select.solakon_one_output` | `select.solakon_one_steckdose` |
+| select | `remote_control_mode` | `select.solakon_one_remote_control_mode` | `select.solakon_one_modus_fernsteuern` |
+| sensor | `active_power` | `sensor.solakon_one_active_power` | `sensor.solakon_one_leistung` |
+| sensor | `available_export_power` | `sensor.solakon_one_available_export_power` | `sensor.solakon_one_verfugbare_exportleistung` |
+| sensor | `available_import_power` | `sensor.solakon_one_available_import_power` | `sensor.solakon_one_verfugbare_importleistung` |
+| sensor | `battery1_current` | `sensor.solakon_one_battery_current` | `sensor.solakon_one_batterie_strom` |
+| sensor | `battery1_voltage` | `sensor.solakon_one_battery_voltage` | `sensor.solakon_one_batterie_spannung` |
+| sensor | `battery_daily_charge_energy` | `sensor.solakon_one_battery_charge_energy_today` | `sensor.solakon_one_batterie_ladeenergie_heute` |
+| sensor | `battery_daily_discharge_energy` | `sensor.solakon_one_battery_discharge_energy_today` | `sensor.solakon_one_batterie_entladeenergie_heute` |
+| sensor | `battery_power` | `sensor.solakon_one_battery_power` | `sensor.solakon_one_batterie_leistung` |
+| sensor | `battery_soc` | `sensor.solakon_one_battery_state_of_charge` | `sensor.solakon_one_batterie_ladestand` |
+| sensor | `battery_total_charge_energy` | `sensor.solakon_one_battery_charge_energy` | `sensor.solakon_one_batterie_ladeenergie` |
+| sensor | `battery_total_discharge_energy` | `sensor.solakon_one_battery_discharge_energy` | `sensor.solakon_one_batterie_entladeenergie` |
+| sensor | `bms1_ambient_temp` | `sensor.solakon_one_battery_electronics_temperature` | `sensor.solakon_one_speicher_elektroniktemperatur` |
+| sensor | `bms1_design_energy` | `sensor.solakon_one_battery_capacity` | `sensor.solakon_one_batteriekapazitat` |
+| sensor | `bms1_max_cell_voltage` | `sensor.solakon_one_battery_max_cell_voltage` | `sensor.solakon_one_batterie_max_zellspannung` |
+| sensor | `bms1_max_temp` | `sensor.solakon_one_battery_max_temperature` | `sensor.solakon_one_batterie_max_temperatur` |
+| sensor | `bms1_min_cell_voltage` | `sensor.solakon_one_battery_min_cell_voltage` | `sensor.solakon_one_batterie_min_zellspannung` |
+| sensor | `bms1_min_temp` | `sensor.solakon_one_battery_min_temperature` | `sensor.solakon_one_batterie_min_temperatur` |
+| sensor | `bms1_soh` | `sensor.solakon_one_battery_state_of_health` | `sensor.solakon_one_batterie_gesundheitszustand` |
+| sensor | `bms1_version` | `sensor.solakon_one_bms_version` | `sensor.solakon_one_bms_version` |
+| sensor | `cumulative_generation` | `sensor.solakon_one_total_energy` | `sensor.solakon_one_energie` |
+| sensor | `daily_generation` | `sensor.solakon_one_daily_energy` | `sensor.solakon_one_tagliche_energie` |
+| sensor | `eps_current` | `sensor.solakon_one_eps_current` | `sensor.solakon_one_steckdose_strom` |
+| sensor | `eps_frequency` | `sensor.solakon_one_eps_frequency` | `sensor.solakon_one_steckdose_frequenz` |
+| sensor | `eps_power` | `sensor.solakon_one_eps_power` | `sensor.solakon_one_steckdose_leistung` |
+| sensor | `eps_voltage` | `sensor.solakon_one_eps_voltage` | `sensor.solakon_one_steckdose_spannung` |
+| sensor | `grid_daily_export_energy` | `sensor.solakon_one_output_ac_today` | `sensor.solakon_one_ausgabe_ac_heute` |
+| sensor | `grid_daily_import_energy` | `sensor.solakon_one_charging_ac_today` | `sensor.solakon_one_ladung_ac_heute` |
+| sensor | `grid_frequency` | `sensor.solakon_one_grid_frequency` | `sensor.solakon_one_netzfrequenz` |
+| sensor | `grid_r_voltage` | `sensor.solakon_one_grid_voltage` | `sensor.solakon_one_netzspannung` |
+| sensor | `grid_standard_code` | `sensor.solakon_one_grid_standard` | `sensor.solakon_one_netzstandard` |
+| sensor | `grid_total_export_energy` | `sensor.solakon_one_output_ac` | `sensor.solakon_one_ausgabe_ac` |
+| sensor | `grid_total_import_energy` | `sensor.solakon_one_charging_ac` | `sensor.solakon_one_ladung_ac` |
+| sensor | `internal_temp` | `sensor.solakon_one_inverter_temperature` | `sensor.solakon_one_wechselrichter_temperatur` |
+| sensor | `inverter_r_frequency` | `sensor.solakon_one_inverter_frequency` | `sensor.solakon_one_wechselrichter_frequenz` |
+| sensor | `inverter_version` | `sensor.solakon_one_inverter_version` | `sensor.solakon_one_wechselrichter_version` |
+| sensor | `max_active_power` | `sensor.solakon_one_grid_maximum_export_power_limit` | `sensor.solakon_one_netz_maximale_ausgangsleistungsgrenze` |
+| sensor | `meter1_active_power` | `sensor.solakon_one_meter_1_power` | `sensor.solakon_one_zahler_1_leistung` |
+| sensor | `meter1_apparent_power` | `sensor.solakon_one_meter_1_apparent_power` | `sensor.solakon_one_zahler_1_scheinleistung` |
+| sensor | `meter1_frequency` | `sensor.solakon_one_meter_1_frequency` | `sensor.solakon_one_zahler_1_frequenz` |
+| sensor | `meter1_power_factor` | `sensor.solakon_one_meter_1_power_factor` | `sensor.solakon_one_zahler_1_leistungsfaktor` |
+| sensor | `meter1_r_active_power` | `sensor.solakon_one_meter_1_r_power` | `sensor.solakon_one_zahler_1_leistung_r` |
+| sensor | `meter1_r_apparent_power` | `sensor.solakon_one_meter_1_r_apparent_power` | `sensor.solakon_one_zahler_1_scheinleistung_r` |
+| sensor | `meter1_r_current` | `sensor.solakon_one_meter_1_r_current` | `sensor.solakon_one_zahler_1_strom_r` |
+| sensor | `meter1_r_power_factor` | `sensor.solakon_one_meter_1_r_power_factor` | `sensor.solakon_one_zahler_1_leistungsfaktor_r` |
+| sensor | `meter1_r_reactive_power` | `sensor.solakon_one_meter_1_r_reactive_power` | `sensor.solakon_one_zahler_1_blindleistung_r` |
+| sensor | `meter1_r_voltage` | `sensor.solakon_one_meter_1_r_voltage` | `sensor.solakon_one_zahler_1_spannung_r` |
+| sensor | `meter1_reactive_power` | `sensor.solakon_one_meter_1_reactive_power` | `sensor.solakon_one_zahler_1_blindleistung` |
+| sensor | `meter1_s_active_power` | `sensor.solakon_one_meter_1_s_power` | `sensor.solakon_one_zahler_1_leistung_s` |
+| sensor | `meter1_s_apparent_power` | `sensor.solakon_one_meter_1_s_apparent_power` | `sensor.solakon_one_zahler_1_scheinleistung_s` |
+| sensor | `meter1_s_current` | `sensor.solakon_one_meter_1_s_current` | `sensor.solakon_one_zahler_1_strom_s` |
+| sensor | `meter1_s_power_factor` | `sensor.solakon_one_meter_1_s_power_factor` | `sensor.solakon_one_zahler_1_leistungsfaktor_s` |
+| sensor | `meter1_s_reactive_power` | `sensor.solakon_one_meter_1_s_reactive_power` | `sensor.solakon_one_zahler_1_blindleistung_s` |
+| sensor | `meter1_s_voltage` | `sensor.solakon_one_meter_1_s_voltage` | `sensor.solakon_one_zahler_1_spannung_s` |
+| sensor | `meter1_t_active_power` | `sensor.solakon_one_meter_1_t_power` | `sensor.solakon_one_zahler_1_leistung_t` |
+| sensor | `meter1_t_apparent_power` | `sensor.solakon_one_meter_1_t_apparent_power` | `sensor.solakon_one_zahler_1_scheinleistung_t` |
+| sensor | `meter1_t_current` | `sensor.solakon_one_meter_1_t_current` | `sensor.solakon_one_zahler_1_strom_t` |
+| sensor | `meter1_t_power_factor` | `sensor.solakon_one_meter_1_t_power_factor` | `sensor.solakon_one_zahler_1_leistungsfaktor_t` |
+| sensor | `meter1_t_reactive_power` | `sensor.solakon_one_meter_1_t_reactive_power` | `sensor.solakon_one_zahler_1_blindleistung_t` |
+| sensor | `meter1_t_voltage` | `sensor.solakon_one_meter_1_t_voltage` | `sensor.solakon_one_zahler_1_spannung_t` |
+| sensor | `meter2_active_power` | `sensor.solakon_one_meter_2_power` | `sensor.solakon_one_zahler_2_leistung` |
+| sensor | `meter2_apparent_power` | `sensor.solakon_one_meter_2_apparent_power` | `sensor.solakon_one_zahler_2_scheinleistung` |
+| sensor | `meter2_frequency` | `sensor.solakon_one_meter_2_frequency` | `sensor.solakon_one_zahler_2_frequenz` |
+| sensor | `meter2_power_factor` | `sensor.solakon_one_meter_2_power_factor` | `sensor.solakon_one_zahler_2_leistungsfaktor` |
+| sensor | `meter2_r_active_power` | `sensor.solakon_one_meter_2_r_power` | `sensor.solakon_one_zahler_2_leistung_r` |
+| sensor | `meter2_r_apparent_power` | `sensor.solakon_one_meter_2_r_apparent_power` | `sensor.solakon_one_zahler_2_scheinleistung_r` |
+| sensor | `meter2_r_current` | `sensor.solakon_one_meter_2_r_current` | `sensor.solakon_one_zahler_2_strom_r` |
+| sensor | `meter2_r_power_factor` | `sensor.solakon_one_meter_2_r_power_factor` | `sensor.solakon_one_zahler_2_leistungsfaktor_r` |
+| sensor | `meter2_r_reactive_power` | `sensor.solakon_one_meter_2_r_reactive_power` | `sensor.solakon_one_zahler_2_blindleistung_r` |
+| sensor | `meter2_r_voltage` | `sensor.solakon_one_meter_2_r_voltage` | `sensor.solakon_one_zahler_2_spannung_r` |
+| sensor | `meter2_reactive_power` | `sensor.solakon_one_meter_2_reactive_power` | `sensor.solakon_one_zahler_2_blindleistung` |
+| sensor | `meter2_s_active_power` | `sensor.solakon_one_meter_2_s_power` | `sensor.solakon_one_zahler_2_leistung_s` |
+| sensor | `meter2_s_apparent_power` | `sensor.solakon_one_meter_2_s_apparent_power` | `sensor.solakon_one_zahler_2_scheinleistung_s` |
+| sensor | `meter2_s_current` | `sensor.solakon_one_meter_2_s_current` | `sensor.solakon_one_zahler_2_strom_s` |
+| sensor | `meter2_s_power_factor` | `sensor.solakon_one_meter_2_s_power_factor` | `sensor.solakon_one_zahler_2_leistungsfaktor_s` |
+| sensor | `meter2_s_reactive_power` | `sensor.solakon_one_meter_2_s_reactive_power` | `sensor.solakon_one_zahler_2_blindleistung_s` |
+| sensor | `meter2_s_voltage` | `sensor.solakon_one_meter_2_s_voltage` | `sensor.solakon_one_zahler_2_spannung_s` |
+| sensor | `meter2_t_active_power` | `sensor.solakon_one_meter_2_t_power` | `sensor.solakon_one_zahler_2_leistung_t` |
+| sensor | `meter2_t_apparent_power` | `sensor.solakon_one_meter_2_t_apparent_power` | `sensor.solakon_one_zahler_2_scheinleistung_t` |
+| sensor | `meter2_t_current` | `sensor.solakon_one_meter_2_t_current` | `sensor.solakon_one_zahler_2_strom_t` |
+| sensor | `meter2_t_power_factor` | `sensor.solakon_one_meter_2_t_power_factor` | `sensor.solakon_one_zahler_2_leistungsfaktor_t` |
+| sensor | `meter2_t_reactive_power` | `sensor.solakon_one_meter_2_t_reactive_power` | `sensor.solakon_one_zahler_2_blindleistung_t` |
+| sensor | `meter2_t_voltage` | `sensor.solakon_one_meter_2_t_voltage` | `sensor.solakon_one_zahler_2_spannung_t` |
+| sensor | `meter_collection_active_power` | `sensor.solakon_one_grid_meter_power` | `sensor.solakon_one_zahler_netzleistung` |
+| sensor | `network_status` | `sensor.solakon_one_network` | `sensor.solakon_one_netzwerk` |
+| sensor | `operating_mode` | `sensor.solakon_one_operating_mode` | `sensor.solakon_one_betriebsart` |
+| sensor | `power_factor` | `sensor.solakon_one_power_factor` | `sensor.solakon_one_leistungsfaktor` |
+| sensor | `pv1_current` | `sensor.solakon_one_string_1_current` | `sensor.solakon_one_string_1_strom` |
+| sensor | `pv1_power` | `sensor.solakon_one_string_1_power` | `sensor.solakon_one_string_1_leistung` |
+| sensor | `pv1_voltage` | `sensor.solakon_one_string_1_voltage` | `sensor.solakon_one_string_1_spannung` |
+| sensor | `pv2_current` | `sensor.solakon_one_string_2_current` | `sensor.solakon_one_string_2_strom` |
+| sensor | `pv2_power` | `sensor.solakon_one_string_2_power` | `sensor.solakon_one_string_2_leistung` |
+| sensor | `pv2_voltage` | `sensor.solakon_one_string_2_voltage` | `sensor.solakon_one_string_2_spannung` |
+| sensor | `pv3_current` | `sensor.solakon_one_string_3_current` | `sensor.solakon_one_string_3_strom` |
+| sensor | `pv3_power` | `sensor.solakon_one_string_3_power` | `sensor.solakon_one_string_3_leistung` |
+| sensor | `pv3_voltage` | `sensor.solakon_one_string_3_voltage` | `sensor.solakon_one_string_3_spannung` |
+| sensor | `pv4_current` | `sensor.solakon_one_string_4_current` | `sensor.solakon_one_string_4_strom` |
+| sensor | `pv4_power` | `sensor.solakon_one_string_4_power` | `sensor.solakon_one_string_4_leistung` |
+| sensor | `pv4_voltage` | `sensor.solakon_one_string_4_voltage` | `sensor.solakon_one_string_4_spannung` |
+| sensor | `pv_daily_energy` | `sensor.solakon_one_pv_energy_today` | `sensor.solakon_one_pv_energie_heute` |
+| sensor | `pv_total_energy` | `sensor.solakon_one_pv_energy` | `sensor.solakon_one_pv_energie` |
+| sensor | `pv_version` | `sensor.solakon_one_pv_version` | `sensor.solakon_one_pv_version` |
+| sensor | `reactive_power` | `sensor.solakon_one_reactive_power` | `sensor.solakon_one_blindleistung` |
+| sensor | `remote_control` | `sensor.solakon_one_remote_control` | `sensor.solakon_one_fernsteuerung` |
+| sensor | `remote_timeout_countdown` | `sensor.solakon_one_remote_timeout_countdown` | `sensor.solakon_one_fernsteuerung_restzeit` |
+| sensor | `total_pv_power` | `sensor.solakon_one_pv_power` | `sensor.solakon_one_pv_leistung` |
+| switch | `home_assistant_control` | `switch.solakon_one_home_assistant_control` | `switch.solakon_one_steuerung_durch_home_assistant` |
+<!-- entity-table:end -->
 
 ## Support
 
