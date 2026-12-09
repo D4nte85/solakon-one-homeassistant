@@ -23,13 +23,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import REGISTERS
 from .entity import SolakonEntity
-from .power_limit import (
-    MAX_CHARGE_POWER,
-    MAX_DISCHARGE_POWER,
-    async_validate_power,
-    discharge_lock,
-    max_force_power,
-)
 from .types import SolakonConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,7 +85,7 @@ NUMBER_ENTITY_DESCRIPTIONS: tuple[NumberEntityDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfPower.WATT,
         native_min_value=0,
-        native_max_value=MAX_DISCHARGE_POWER,
+        native_max_value=1200,
         native_step=10,
     ),
     NumberEntityDescription(
@@ -102,7 +95,7 @@ NUMBER_ENTITY_DESCRIPTIONS: tuple[NumberEntityDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfPower.WATT,
         native_min_value=-100000,  # -100kW (charging/import)
-        native_max_value=MAX_DISCHARGE_POWER,  # discharging/export
+        native_max_value=100000,  # +100kW (discharging/export)
         native_step=100,
     ),
     NumberEntityDescription(
@@ -145,7 +138,7 @@ FORCE_POWER_NUMBER_ENTITY_DESCRIPTION = NumberEntityDescription(
     entity_category=EntityCategory.CONFIG,
     native_unit_of_measurement=UnitOfPower.WATT,
     native_min_value=0,
-    native_max_value=MAX_CHARGE_POWER,  # Lowered to 800W while discharging, see ForcePowerNumber
+    native_max_value=1200,  # Will be validated based on mode (1200W charge, 800W discharge)
     native_step=10,
 )
 
@@ -230,13 +223,6 @@ class SolakonNumber(SolakonEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        async with discharge_lock(self.coordinator):
-            await self._async_write_native_value(value)
-
-    async def _async_write_native_value(self, value: float) -> None:
-        """Write the value to the device if the discharge limit allows it."""
-        await async_validate_power(self.coordinator, self.entity_description.key, value)
-
         _LOGGER.info(f"Setting {self.entity_description.key} to {value}")
         await self._config_entry.runtime_data.hub.async_write_value(
             self.entity_description.key, value
@@ -360,29 +346,10 @@ class ForcePowerNumber(SolakonEntity, NumberEntity):
 
         self.async_write_ha_state()
 
-    @property
-    def native_max_value(self) -> float:
-        """Return the maximum value, which is lower while discharging."""
-        return float(max_force_power(self._remote_control_value))
-
-    @property
-    def _remote_control_value(self) -> object:
-        """Return the last known value of register 46001 (remote_control)."""
-        return (self.coordinator.data or {}).get("remote_control")
-
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        async with discharge_lock(self.coordinator):
-            await self._async_write_native_value(value)
-
-    async def _async_write_native_value(self, value: float) -> None:
-        """Write the value to the device if the discharge limit allows it."""
         # Always use positive value
         int_value = abs(int(value))
-
-        await async_validate_power(
-            self.coordinator, self.entity_description.key, int_value
-        )
 
         _LOGGER.info(
             f"Setting force_power to {int_value}W (writing to both 46003 and 46005)"
