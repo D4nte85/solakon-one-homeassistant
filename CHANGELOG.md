@@ -9,6 +9,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.8.0-anpassungen.5] – 2026-12-09
+
 Based on upstream `main` after 1.8.0 (commit `dcd735f`), which adds upstream PR #335 (Home Assistant control switch and battery power slider, raw remote control entities disabled by default); no upstream release yet.
 
 ### Changed
