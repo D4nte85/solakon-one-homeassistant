@@ -232,7 +232,7 @@ class SolakonNumber(SolakonEntity, NumberEntity):
 class ControlPowerNumber(SolakonEntity, RestoreNumber):
     """Battery power while Home Assistant controls the device.
 
-    Positive values discharge (up to 800 W), negative values charge (up to
+    Positive values discharge (up to 1200 W), negative values charge (up to
     1200 W). The value is kept while control is off and applied as soon as the
     home_assistant_control switch is turned on.
     """

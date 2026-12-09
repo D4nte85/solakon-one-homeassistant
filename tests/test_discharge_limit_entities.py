@@ -76,38 +76,37 @@ def select(entry: MagicMock) -> RemoteControlModeSelect:
 
 
 def test_static_ranges() -> None:
-    assert description("grid_export_power_limit").native_max_value == 800
+    assert description("grid_export_power_limit").native_max_value == 1200
     # The discharging sign depends on the mode, so the static range allows
     # charging with 1200 W in both directions (#322, #324)
     assert description("remote_active_power").native_min_value == -1200
     assert description("remote_active_power").native_max_value == 1200
 
 
-async def test_grid_export_power_limit_rejects_more_than_800() -> None:
+async def test_grid_export_power_limit_rejects_more_than_1200() -> None:
     entry = make_entry({"remote_control": 0})
     number = SolakonNumber(entry, {}, description("grid_export_power_limit"))
 
     with pytest.raises(ServiceValidationError):
-        await number.async_set_native_value(1200)
+        await number.async_set_native_value(1210)
     entry.runtime_data.hub.async_write_registers.assert_not_awaited()
 
-    await number.async_set_native_value(800)
+    await number.async_set_native_value(1200)
     entry.runtime_data.hub.async_write_registers.assert_awaited_once_with(
-        REGISTERS["grid_export_power_limit"]["address"], [0, 800]
+        REGISTERS["grid_export_power_limit"]["address"], [0, 1200]
     )
 
 
 @pytest.mark.parametrize(
     ("remote_control", "allowed", "rejected"),
     [
-        # Positive discharges: up to 800 W, charging with -1200 W is fine
-        (FORCE_DISCHARGE, [800, -1200], [810, 1200]),
-        # Positive charges: 1200 W is fine (#322, #324), -800 W discharges
-        (FORCE_CHARGE, [1200, -800], [-810, -1200]),
+        # Fork: discharging is limited to 1200 W like charging, in both directions
+        (FORCE_DISCHARGE, [1200, -1200], [1210, -1210]),
+        (FORCE_CHARGE, [1200, -1200], [1210, -1210]),
         # Remote control off: the limit is applied when a mode is enabled
         (0, [1200, -1200], []),
         # Unknown: both signs limited
-        (None, [800, -800], [1200, -1200]),
+        (None, [1200, -1200], [1210, -1210]),
     ],
 )
 async def test_remote_active_power_follows_the_direction(
@@ -128,22 +127,9 @@ async def test_remote_active_power_follows_the_direction(
     assert entry.runtime_data.hub.async_write_registers.await_count == len(allowed)
 
 
-async def test_remote_active_power_is_checked_against_the_mode_on_the_device() -> None:
-    """The cache still says charge, the refresh after the mode switch was debounced."""
-    entry = make_entry(
-        {"remote_control": FORCE_CHARGE}, device={"remote_control": FORCE_DISCHARGE}
-    )
-    number = SolakonNumber(entry, {}, description("remote_active_power"))
-
-    with pytest.raises(ServiceValidationError):
-        await number.async_set_native_value(1200)
-
-    entry.runtime_data.hub.async_write_registers.assert_not_awaited()
-
-
 @pytest.mark.parametrize(
     ("option", "setpoint", "capped"),
-    [("1", 1200, 800), ("3", -1200, -800)],
+    [("1", 5000, 1200), ("3", -5000, -1200)],
 )
 async def test_switching_the_mode_caps_the_setpoint_first(
     option: str, setpoint: int, capped: int
@@ -182,7 +168,7 @@ async def test_switching_the_mode_keeps_a_charging_setpoint(
 
 
 async def test_the_mode_is_not_enabled_when_the_cap_fails() -> None:
-    entry = make_entry({"remote_control": 0, "remote_active_power": 1200})
+    entry = make_entry({"remote_control": 0, "remote_active_power": 5000})
     entry.runtime_data.hub.async_write_registers.return_value = False
 
     with pytest.raises(HomeAssistantError):
@@ -192,16 +178,16 @@ async def test_the_mode_is_not_enabled_when_the_cap_fails() -> None:
 
 
 async def test_switching_the_mode_caps_a_setpoint_the_cache_does_not_know() -> None:
-    """The cache still holds 300 W, the refresh after writing 1200 W was debounced."""
+    """The cache still holds 300 W, the refresh after writing 5000 W was debounced."""
     entry = make_entry(
         {"remote_control": FORCE_CHARGE, "remote_active_power": 300},
-        device={"remote_control": FORCE_CHARGE, "remote_active_power": 1200},
+        device={"remote_control": FORCE_CHARGE, "remote_active_power": 5000},
     )
 
     await select(entry).async_select_option("1")
 
     hub = entry.runtime_data.hub
-    hub.async_write_registers.assert_awaited_once_with(ACTIVE, [0, 800])
+    hub.async_write_registers.assert_awaited_once_with(ACTIVE, [0, 1200])
     hub.async_write_register.assert_awaited_once_with(REMOTE_CONTROL, 1)
 
 
@@ -227,7 +213,7 @@ async def test_switching_off_does_not_touch_the_setpoint() -> None:
 
 
 async def test_mode_switch_waits_for_a_running_setpoint_write() -> None:
-    """A setpoint validated for charging has to land before the cap reads the device."""
+    """A running setpoint write has to land before the cap reads the device."""
     device = {"remote_control": FORCE_CHARGE, "remote_active_power": 300}
     entry = make_entry(dict(device), device=device)
     coordinator = entry.runtime_data.coordinator
@@ -255,7 +241,7 @@ async def test_mode_switch_waits_for_a_running_setpoint_write() -> None:
         number.async_set_native_value(1200), select(entry).async_select_option("1")
     )
 
-    assert device == {"remote_control": FORCE_DISCHARGE, "remote_active_power": 800}
+    assert device == {"remote_control": FORCE_DISCHARGE, "remote_active_power": 1200}
 
 
 @pytest.mark.parametrize(
