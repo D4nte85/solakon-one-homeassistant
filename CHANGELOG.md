@@ -9,6 +9,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Based on upstream `main` after 1.8.0 (commit `dcd735f`), which adds upstream PR #335 (Home Assistant control switch and battery power slider, raw remote control entities disabled by default); no upstream release yet.
+
+### Changed
+- **Discharge limit 1200 W instead of none:** #335 builds the battery power slider on `power_limit.py`, so the file stays. The fork raises `MAX_DISCHARGE_POWER` from 800 W to 1200 W, the same as charging. The grid export power limit, the battery power slider and the raw remote power accept up to 1200 W in both directions; before, the fork did not limit the raw remote power at all (`power_limit.py`, tests).
+- **README:** Entity names of the raw remote control entities follow the translations (`Remote control power`, `Remote control timeout`), the SoC numbers use their current names, and the control entity list shows the current English entity IDs. The entity table now includes the Home Assistant control switch, the battery power slider and the remote control mode (`scripts/entity_table.py`).
+
+### Removed
+- **Remote control order section in the README:** upstream #335 documents the order (timeout, mode, power) and the timeout toggle itself.
+
 ## [1.8.0-anpassungen.4] – 2026-12-09
 
 Based on upstream `main` after 1.8.0 (commit `f74bc1f`), which contains the upstream PRs #318, #319, #326, #327 and #328; no upstream release yet. The fork branch is rebuilt on this state and only keeps its own changes.
