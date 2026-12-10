@@ -720,7 +720,6 @@ Home Assistant derives the entity ID from the device name and the entity name in
 | number | `minimum_soc_ongrid` | `number.solakon_one_minimum_state_of_charge_on_grid` | `number.solakon_one_minimaler_ladestand_netzbetrieb` |
 | number | `remote_active_power` | `number.solakon_one_remote_control_power` | `number.solakon_one_fernsteuerung_leistung` |
 | number | `remote_timeout_set` | `number.solakon_one_remote_control_timeout` | `number.solakon_one_fernsteuerung_zeituberschreitung` |
-| select | `eps_output` | `select.solakon_one_output` | `select.solakon_one_steckdose` |
 | select | `remote_control_mode` | `select.solakon_one_remote_control_mode` | `select.solakon_one_modus_fernsteuern` |
 | sensor | `active_power` | `sensor.solakon_one_active_power` | `sensor.solakon_one_leistung` |
 | sensor | `available_export_power` | `sensor.solakon_one_available_export_power` | `sensor.solakon_one_verfugbare_exportleistung` |
@@ -827,6 +826,7 @@ Home Assistant derives the entity ID from the device name and the entity name in
 | sensor | `remote_control` | `sensor.solakon_one_remote_control` | `sensor.solakon_one_fernsteuerung` |
 | sensor | `remote_timeout_countdown` | `sensor.solakon_one_remote_timeout_countdown` | `sensor.solakon_one_fernsteuerung_restzeit` |
 | sensor | `total_pv_power` | `sensor.solakon_one_pv_power` | `sensor.solakon_one_pv_leistung` |
+| switch | `backup_outlet` | `switch.solakon_one_backup_outlet` | `switch.solakon_one_notstrom_steckdose` |
 | switch | `home_assistant_control` | `switch.solakon_one_home_assistant_control` | `switch.solakon_one_steuerung_durch_home_assistant` |
 <!-- entity-table:end -->
 

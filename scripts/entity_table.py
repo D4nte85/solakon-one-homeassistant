@@ -18,10 +18,12 @@ from custom_components.solakon_one.number import (
 )
 from custom_components.solakon_one.select import (
     REMOTE_CONTROL_MODE_SELECT_ENTITY_DESCRIPTION,
-    SELECT_ENTITY_DESCRIPTIONS,
 )
 from custom_components.solakon_one.sensor import SENSOR_ENTITY_DESCRIPTIONS
-from custom_components.solakon_one.switch import HOME_ASSISTANT_CONTROL_DESCRIPTION
+from custom_components.solakon_one.switch import (
+    BACKUP_OUTLET_DESCRIPTION,
+    HOME_ASSISTANT_CONTROL_DESCRIPTION,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 TRANSLATIONS = ROOT / "custom_components" / "solakon_one" / "translations"
@@ -34,12 +36,9 @@ END = "<!-- entity-table:end -->"
 PLATFORMS = {
     "binary_sensor": BINARY_SENSOR_ENTITY_DESCRIPTIONS,
     "number": (*NUMBER_ENTITY_DESCRIPTIONS, CONTROL_POWER_NUMBER_ENTITY_DESCRIPTION),
-    "select": (
-        *SELECT_ENTITY_DESCRIPTIONS,
-        REMOTE_CONTROL_MODE_SELECT_ENTITY_DESCRIPTION,
-    ),
+    "select": (REMOTE_CONTROL_MODE_SELECT_ENTITY_DESCRIPTION,),
     "sensor": SENSOR_ENTITY_DESCRIPTIONS,
-    "switch": (HOME_ASSISTANT_CONTROL_DESCRIPTION,),
+    "switch": (HOME_ASSISTANT_CONTROL_DESCRIPTION, BACKUP_OUTLET_DESCRIPTION),
 }
 
 
