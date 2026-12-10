@@ -9,6 +9,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.0.0-anpassungen.1] – 2026-12-10
+
+Based on upstream 2.0.0, which adds upstream PR #336 (Backup outlet switch replaces the Output select, measurement details under Diagnostic, ready-made dashboard in the README). The fork keeps its own changes from 1.8.0-anpassungen.5: discharge limit 1200 W, README entity table, `uv run ruff format` in CI.
+
+### Changed
+- **Entity table:** lists the new Backup outlet switch (`switch.solakon_one_backup_outlet` / `switch.solakon_one_notstrom_steckdose`); the Output select is gone, as upstream removes it on update (`scripts/entity_table.py`, README).
+- **README:** the control entity list links to both the full entity table and the dashboard ID table of upstream.
+
 ## [1.8.0-anpassungen.5] – 2026-12-09
 
 Based on upstream `main` after 1.8.0 (commit `dcd735f`), which adds upstream PR #335 (Home Assistant control switch and battery power slider, raw remote control entities disabled by default); no upstream release yet.
@@ -83,7 +91,8 @@ Based on upstream 1.7.0, plus the open upstream PRs #266 (unused register defini
 ### Fixed
 - Type errors hidden by mypy, as in 1.8.0-anpassungen.1.
 
-[Unreleased]: https://github.com/D4nte85/solakon-one-homeassistant/compare/1.8.0-anpassungen.2...anpassungen
+[Unreleased]: https://github.com/D4nte85/solakon-one-homeassistant/compare/2.0.0-anpassungen.1...anpassungen
+[2.0.0-anpassungen.1]: https://github.com/D4nte85/solakon-one-homeassistant/compare/1.8.0-anpassungen.5...2.0.0-anpassungen.1
 [1.8.0-anpassungen.2]: https://github.com/D4nte85/solakon-one-homeassistant/compare/1.8.0-anpassungen.1...1.8.0-anpassungen.2
 [1.8.0-anpassungen.1]: https://github.com/D4nte85/solakon-one-homeassistant/releases/tag/1.8.0-anpassungen.1
 [1.7.0-anpassungen.1]: https://github.com/D4nte85/solakon-one-homeassistant/releases/tag/1.7.0-anpassungen.1
